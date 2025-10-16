@@ -273,6 +273,20 @@
                 document.addEventListener('keydown', (e) => this.handleKeyDown(e));
             }
 
+            loadDefaultText() {
+                // Load the Gutenberg sample text by default
+                fetch('Gutenberg_sample_text.txt')
+                    .then(response => response.text())
+                    .then(text => {
+                        this.fileName = 'Gutenberg_sample_text.txt';
+                        this.processText(text);
+                        this.resetSession();
+                    })
+                    .catch(error => {
+                        console.log('No default text file found, waiting for user to upload one');
+                    });
+            }
+
             handleFileUpload(event) {
                 const file = event.target.files[0];
                 if (!file || !file.name.endsWith('.txt')) {
@@ -485,7 +499,9 @@
 
         // Initialize the application
         document.addEventListener('DOMContentLoaded', () => {
-            new TextPrompter();
+            const prompter = new TextPrompter();
+            // Load default sample text
+            prompter.loadDefaultText();
         });
     </script>
 </body>
