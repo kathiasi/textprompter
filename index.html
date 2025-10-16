@@ -193,6 +193,7 @@
             }
         }
     </style>
+    <script src="config.js"></script>
 </head>
 <body>
     <div class="header">
@@ -213,6 +214,7 @@
             <button id="nextBtn" disabled>Next →</button>
             <button id="resetBtn" disabled>Reset</button>
             <button id="downloadLogBtn" disabled>Download Log</button>
+            <button id="uploadLogBtn" disabled>📤 Upload Log to Server</button>
         </div>
     </div>
 
@@ -259,6 +261,10 @@
                 this.markReadBtn = document.getElementById('markReadBtn');
                 this.resetBtn = document.getElementById('resetBtn');
                 this.downloadLogBtn = document.getElementById('downloadLogBtn');
+                this.uploadLogBtn = document.getElementById('uploadLogBtn');
+                
+                // Server URL from config file
+                this.serverUrl = CONFIG.SERVER_URL;
             }
 
             attachEventListeners() {
@@ -268,6 +274,7 @@
                 this.markReadBtn.addEventListener('click', () => this.markAsRead());
                 this.resetBtn.addEventListener('click', () => this.resetSession());
                 this.downloadLogBtn.addEventListener('click', () => this.downloadLog());
+                this.uploadLogBtn.addEventListener('click', () => this.uploadLog());
 
                 // Keyboard navigation
                 document.addEventListener('keydown', (e) => this.handleKeyDown(e));
@@ -348,6 +355,7 @@
                 this.markReadBtn.disabled = false;
                 this.resetBtn.disabled = false;
                 this.downloadLogBtn.disabled = false;
+                this.uploadLogBtn.disabled = false;
             }
 
             navigatePrevious() {
@@ -478,12 +486,7 @@
                     return;
                 }
 
-                const logData = {
-                    fileName: this.fileName,
-                    sessionStartTime: this.sessionStartTime,
-                    totalSegments: this.textSegments.length,
-                    log: this.readLog
-                };
+                const logData = this.prepareLogData();
 
                 const blob = new Blob([JSON.stringify(logData, null, 2)], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
@@ -494,6 +497,76 @@
                 a.click();
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
+            }
+
+            prepareLogData() {
+                const sessionEndTime = new Date().toISOString();
+                const duration = this.sessionStartTime 
+                    ? (new Date(sessionEndTime) - new Date(this.sessionStartTime)) / 1000 
+                    : 0;
+
+                return {
+                    fileName: this.fileName,
+                    sessionStartTime: this.sessionStartTime,
+                    sessionEndTime: sessionEndTime,
+                    totalSegments: this.textSegments.length,
+                    currentPosition: this.currentIndex + 1,
+                    totalDurationSeconds: Math.round(duration),
+                    log: this.readLog,
+                    statistics: {
+                        totalSentences: this.textSegments.length,
+                        sentencesRead: this.readLog.filter(l => l.action === 'marked_read').length,
+                        progressPercentage: Math.round((this.currentIndex / Math.max(1, this.textSegments.length - 1)) * 100)
+                    }
+                };
+            }
+
+            async uploadLog() {
+                if (this.readLog.length === 0) {
+                    alert('No log data to upload');
+                    return;
+                }
+
+                // Disable button and show loading state
+                this.uploadLogBtn.disabled = true;
+                this.uploadLogBtn.textContent = '⏳ Uploading...';
+
+                try {
+                    const logData = this.prepareLogData();
+                    
+                    // Optional: Ask for user identifier (email, participant ID, etc.)
+                    const userId = prompt('Optional: Enter your participant ID or email (or leave blank for anonymous):');
+                    
+                    const response = await fetch(`${this.serverUrl}/api/logs`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            logData: logData,
+                            userInfo: {
+                                userId: userId || 'anonymous',
+                                timestamp: new Date().toISOString()
+                            }
+                        })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Server responded with status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    alert('✅ Log uploaded successfully! Thank you for your participation.');
+                    console.log('Upload result:', result);
+                    
+                } catch (error) {
+                    console.error('Upload error:', error);
+                    alert(`❌ Failed to upload log: ${error.message}\n\nPlease check if the server is running or try downloading the log instead.`);
+                } finally {
+                    // Re-enable button
+                    this.uploadLogBtn.disabled = false;
+                    this.uploadLogBtn.textContent = '📤 Upload Log to Server';
+                }
             }
         }
 
