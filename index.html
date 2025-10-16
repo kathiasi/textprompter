@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Prompter</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #1a1a1a;
+            color: #ffffff;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: #2d2d2d;
+            padding: 20px;
+            border-bottom: 2px solid #444;
+            text-align: center;
+        }
+
+        .file-upload {
+            margin: 20px 0;
+        }
+
+        .file-upload input[type="file"] {
+            background: #444;
+            color: white;
+            padding: 10px;
+            border: 1px solid #666;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .controls {
+            margin: 10px 0;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .controls button {
+            background: #007acc;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .controls button:hover {
+            background: #005a99;
+        }
+
+        .controls button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+
+        .prompter {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .text-display {
+            font-size: 1.5em;
+            line-height: 1.6;
+            max-width: 90%;
+            word-wrap: break-word;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 40px;
+            border-radius: 10px;
+            border: 2px solid #444;
+            text-align: left;
+        }
+
+        .context-sentence {
+            color: #666;
+            font-size: 0.8em;
+            margin: 10px 0;
+            opacity: 0.7;
+            line-height: 1.4;
+        }
+
+        .current-sentence {
+            color: #ffffff;
+            font-size: 1.8em;
+            font-weight: bold;
+            margin: 20px 0;
+            line-height: 1.5;
+            background: linear-gradient(135deg, #007acc, #0099ff);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(0, 122, 204, 0.3);
+        }
+
+        .sentence-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .navigation {
+            background: #2d2d2d;
+            padding: 20px;
+            border-top: 2px solid #444;
+            text-align: center;
+        }
+
+        .position-info {
+            margin: 10px 0;
+            color: #ccc;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #444;
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #007acc;
+            transition: width 0.3s ease;
+        }
+
+        .log-section {
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .log-display {
+            background: #333;
+            border: 1px solid #555;
+            border-radius: 5px;
+            padding: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #ccc;
+        }
+
+        .instructions {
+            background: rgba(0, 122, 204, 0.1);
+            border: 1px solid #007acc;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+                @media (max-width: 768px) {
+            .text-display {
+                font-size: 1.2em;
+                padding: 20px;
+            }
+            
+            .current-sentence {
+                font-size: 1.4em;
+            }
+            
+            .context-sentence {
+                font-size: 0.7em;
+            }
+            
+            .controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Text Prompter</h1>
+        
+        <div class="file-upload">
+            <input type="file" id="fileInput" accept=".txt" />
+            <label for="fileInput">Choose a text file (.txt)</label>
+        </div>
+
+        <div class="instructions">
+            <strong>Instructions:</strong> Use ← → arrow keys or buttons to navigate between sentences. Press Space to mark current sentence as read.
+        </div>
+
+        <div class="controls">
+            <button id="prevBtn" disabled>← Previous</button>
+            <button id="markReadBtn" disabled>Mark as Read (Space)</button>
+            <button id="nextBtn" disabled>Next →</button>
+            <button id="resetBtn" disabled>Reset</button>
+            <button id="downloadLogBtn" disabled>Download Log</button>
+        </div>
+    </div>
+
+    <div class="prompter">
+        <div class="text-display" id="textDisplay">
+            Please upload a text file to begin
+        </div>
+    </div>
+
+    <div class="navigation">
+        <div class="position-info" id="positionInfo">No text loaded</div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+        
+        <div class="log-section">
+            <h3>Reading Log</h3>
+            <div class="log-display" id="logDisplay">No activity yet...</div>
+        </div>
+    </div>
+
+    <script>
+        class TextPrompter {
+            constructor() {
+                this.textSegments = [];
+                this.currentIndex = 0;
+                this.readLog = [];
+                this.fileName = '';
+                this.sessionStartTime = null;
+                
+                this.initializeElements();
+                this.attachEventListeners();
+            }
+
+            initializeElements() {
+                this.fileInput = document.getElementById('fileInput');
+                this.textDisplay = document.getElementById('textDisplay');
+                this.positionInfo = document.getElementById('positionInfo');
+                this.progressFill = document.getElementById('progressFill');
+                this.logDisplay = document.getElementById('logDisplay');
+                
+                this.prevBtn = document.getElementById('prevBtn');
+                this.nextBtn = document.getElementById('nextBtn');
+                this.markReadBtn = document.getElementById('markReadBtn');
+                this.resetBtn = document.getElementById('resetBtn');
+                this.downloadLogBtn = document.getElementById('downloadLogBtn');
+            }
+
+            attachEventListeners() {
+                this.fileInput.addEventListener('change', (e) => this.handleFileUpload(e));
+                this.prevBtn.addEventListener('click', () => this.navigatePrevious());
+                this.nextBtn.addEventListener('click', () => this.navigateNext());
+                this.markReadBtn.addEventListener('click', () => this.markAsRead());
+                this.resetBtn.addEventListener('click', () => this.resetSession());
+                this.downloadLogBtn.addEventListener('click', () => this.downloadLog());
+
+                // Keyboard navigation
+                document.addEventListener('keydown', (e) => this.handleKeyDown(e));
+            }
+
+            handleFileUpload(event) {
+                const file = event.target.files[0];
+                if (!file || !file.name.endsWith('.txt')) {
+                    alert('Please select a valid .txt file');
+                    return;
+                }
+
+                this.fileName = file.name;
+                const reader = new FileReader();
+                
+                reader.onload = (e) => {
+                    this.processText(e.target.result);
+                    this.resetSession();
+                };
+                
+                reader.readAsText(file);
+            }
+
+            processText(text) {
+                // Split text into sentences for better granular navigation
+                this.textSegments = this.splitIntoSentences(text)
+                    .map(segment => segment.trim())
+                    .filter(segment => segment.length > 0);
+
+                if (this.textSegments.length === 0) {
+                    alert('No readable text found in the file');
+                    return;
+                }
+
+                this.enableControls();
+                this.updateDisplay();
+            }
+
+            splitIntoSentences(text) {
+                // First clean up the text
+                let cleanText = text.replace(/\s+/g, ' ').trim();
+                
+                // Split into sentences using common sentence endings
+                let sentences = cleanText.split(/(?<=[.!?])\s+(?=[A-Z])/);
+                
+                // If we get very few sentences, try splitting by periods more aggressively
+                if (sentences.length < 5) {
+                    sentences = cleanText.split(/\.\s+/);
+                    // Add periods back except for the last one
+                    sentences = sentences.map((sentence, index) => {
+                        if (index < sentences.length - 1 && !sentence.match(/[.!?]$/)) {
+                            return sentence + '.';
+                        }
+                        return sentence;
+                    });
+                }
+                
+                return sentences;
+            }
+
+            enableControls() {
+                this.prevBtn.disabled = false;
+                this.nextBtn.disabled = false;
+                this.markReadBtn.disabled = false;
+                this.resetBtn.disabled = false;
+                this.downloadLogBtn.disabled = false;
+            }
+
+            navigatePrevious() {
+                if (this.currentIndex > 0) {
+                    this.currentIndex--;
+                    this.updateDisplay();
+                    this.logActivity('navigated_previous');
+                }
+            }
+
+            navigateNext() {
+                if (this.currentIndex < this.textSegments.length - 1) {
+                    this.currentIndex++;
+                    this.updateDisplay();
+                    this.logActivity('navigated_next');
+                }
+            }
+
+            markAsRead() {
+                this.logActivity('marked_read', this.textSegments[this.currentIndex]);
+                
+                // Auto-advance to next segment
+                if (this.currentIndex < this.textSegments.length - 1) {
+                    setTimeout(() => {
+                        this.navigateNext();
+                    }, 500);
+                }
+            }
+
+            updateDisplay() {
+                if (this.textSegments.length === 0) return;
+
+                // Create display with context
+                const displayHTML = this.createContextDisplay();
+                this.textDisplay.innerHTML = displayHTML;
+
+                // Update position info
+                this.positionInfo.textContent = 
+                    `Sentence ${this.currentIndex + 1} of ${this.textSegments.length}`;
+
+                // Update progress bar
+                const progress = ((this.currentIndex + 1) / this.textSegments.length) * 100;
+                this.progressFill.style.width = `${progress}%`;
+
+                // Update button states
+                this.prevBtn.disabled = this.currentIndex === 0;
+                this.nextBtn.disabled = this.currentIndex === this.textSegments.length - 1;
+            }
+
+            createContextDisplay() {
+                const contextRange = 2; // Show 2 sentences before and after
+                let displayParts = [];
+
+                // Calculate range
+                const startIndex = Math.max(0, this.currentIndex - contextRange);
+                const endIndex = Math.min(this.textSegments.length - 1, this.currentIndex + contextRange);
+
+                for (let i = startIndex; i <= endIndex; i++) {
+                    const sentence = this.textSegments[i];
+                    
+                    if (i === this.currentIndex) {
+                        // Current sentence - highlighted
+                        displayParts.push(`<div class="current-sentence">${sentence}</div>`);
+                    } else {
+                        // Context sentence - grayed out
+                        displayParts.push(`<div class="context-sentence">${sentence}</div>`);
+                    }
+                }
+
+                return `<div class="sentence-container">${displayParts.join('')}</div>`;
+            }
+
+            handleKeyDown(event) {
+                if (this.textSegments.length === 0) return;
+
+                switch (event.key) {
+                    case 'ArrowLeft':
+                        event.preventDefault();
+                        this.navigatePrevious();
+                        break;
+                    case 'ArrowRight':
+                        event.preventDefault();
+                        this.navigateNext();
+                        break;
+                    case ' ':
+                        event.preventDefault();
+                        this.markAsRead();
+                        break;
+                }
+            }
+
+            logActivity(action, text = null) {
+                const timestamp = new Date().toISOString();
+                const logEntry = {
+                    timestamp,
+                    action,
+                    segmentIndex: this.currentIndex,
+                    segmentText: text || this.textSegments[this.currentIndex].substring(0, 100) + '...',
+                    fileName: this.fileName
+                };
+
+                this.readLog.push(logEntry);
+                this.updateLogDisplay();
+            }
+
+            updateLogDisplay() {
+                const recentLogs = this.readLog.slice(-10); // Show last 10 entries
+                const logText = recentLogs.map(log => 
+                    `[${new Date(log.timestamp).toLocaleTimeString()}] ${log.action} - Segment ${log.segmentIndex + 1}`
+                ).join('\n');
+
+                this.logDisplay.textContent = logText || 'No activity yet...';
+                this.logDisplay.scrollTop = this.logDisplay.scrollHeight;
+            }
+
+            resetSession() {
+                this.currentIndex = 0;
+                this.readLog = [];
+                this.sessionStartTime = new Date().toISOString();
+                this.updateDisplay();
+                this.updateLogDisplay();
+                this.logActivity('session_started');
+            }
+
+            downloadLog() {
+                if (this.readLog.length === 0) {
+                    alert('No log data to download');
+                    return;
+                }
+
+                const logData = {
+                    fileName: this.fileName,
+                    sessionStartTime: this.sessionStartTime,
+                    totalSegments: this.textSegments.length,
+                    log: this.readLog
+                };
+
+                const blob = new Blob([JSON.stringify(logData, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `text_prompter_log_${new Date().toISOString().split('T')[0]}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            new TextPrompter();
+        });
+    </script>
+</body>
+</html>
